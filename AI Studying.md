@@ -2111,3 +2111,45 @@ dispatch_node 读 sources 列表，返回 3 个 Send：
 
 **参考：** [GitHub](https://github.com/YOLOW92/pagesift) / [中文 README](https://github.com/YOLOW92/pagesift/blob/main/docs/README.zh-CN.md) / [parse API](https://github.com/YOLOW92/pagesift/blob/main/docs/parse-api.md)
 
+### grill-me / grilling
+
+**定义：** Matt Pocock 技能包里的「拷问式决策访谈」——用批量提问把模糊想法逼成一组显式决策，治 AI"替你拍板还显得很自信"的病。本质是一段 Skill 指令，不是程序。
+
+**核心：设计树 + 前沿 + 轮。** 把事建模成决策树；**前沿** = 前置条件已落定、现在不问就只能靠猜的那些问题；**轮** = 一次问完整个前沿，每题编号 + `➡️` 推荐答案。硬不变量：同一轮里任何回答都不能让同轮另一问题作废（有依赖就下沉下一轮）。**事实归它查（派 subagent），决策归你拍；前沿清空 + 你确认，才算结束。**
+
+**实现机制：** `grill-me` 的 SKILL.md 正文只有一行"调用 grilling"，`disable-model-invocation: true` 保证只有用户能触发；`grill-with-docs` 再叠加 `domain-modeling`，边问边写 `GLOSSARY.md`（术语落定即写）和 `docs/adr/`（仅"难撤销 + 反直觉 + 真取舍"三门槛同时满足才写）。下游 `to-spec → to-tickets → implement` 全是手动触发（有外部副作用）。
+
+**命令：**
+
+| 命令 | 作用 |
+|---|---|
+| `/plugin install mattpocock-skills@claude-plugins-official` | 安装（含 grill-me / grilling / grill-with-docs） |
+| `/mattpocock-skills:grill-me` | 无状态入口：任何想法、不读代码、不写文件 |
+| `/mattpocock-skills:grilling` | 引擎本体（唯一可被模型自动调用） |
+| `/mattpocock-skills:grill-with-docs` | 仓库内入口：读代码 + 写术语表/ADR |
+| `/mattpocock-skills:to-spec` → `to-tickets` → `implement` | 同一会话内的下游链，全部手动 |
+
+**实测（2026-12-13）：** 日报失败处理，第 1 轮 5 题（投递链路/失败定义/保质期/通知分层/补发幂等），互不依赖且各带具体推荐；它先查本地目录、把推断标为假设。正常工作信号：分轮、带 `➡️`、查事实、停在确认前。无官方 benchmark（流程类工具，看行为证据）。
+
+**劣势/边界：**
+
+1. 无状态：不产文件，关会话只剩记忆（要落地就在同会话接 `to-spec`）
+2. 前沿靠判断不靠计算：可能误把有依赖的问题放同轮，需你指出
+3. 弱模型会跳确认 gate；技能点名技能不保证加载（`grill-with-docs` 高发，信号=所有问题一口气来且无推荐）
+4. 不适合需求未成形（用 brainstorming）、不可拷问的视觉/手感问题（用 prototype）、范围过大（先拆或用 wayfinder）
+
+**同类：**
+
+| 工具 | 定位 | 差异 |
+|---|---|---|
+| superpowers `brainstorming` | 一次一问探测需求 | 解决"不知道要什么"；grilling 解决"知道要什么、决策没定" |
+| plan mode | 让 agent 产出计划 | 会催它快给计划；grilling 要它继续问，用时应关闭 |
+| `prototype` | 弃用版验证视觉/手感 | 谈不了的问题交给它 |
+| `to-questionnaire` | 把问题做成问卷问别人 | 决策在别人脑子里时用 |
+| `wayfinder` | 多会话决策地图 | 单会话装不下时先画地图 |
+| `domain-modeling` | 术语表 + ADR | `grill-with-docs` 的写文件那一半 |
+
+**连接已学：** 没引入新范式，是已学 [[07-Skill]]（SKILL.md + frontmatter + 渐进披露 + 手动触发）+ [[03-Prompt-Engineering]]（整套访谈规则就是 Prompt Rule）+ [[05-Agent]]（上下文即状态、subagent 查事实）的产品级组装；与 [[11-Ponytail]] 同属"约束 Agent 行为"的工程层，一个管代码膨胀、一个管决策膨胀。归「工程实践补充」，非学习路线节点。详见 [[22-grill-me]]。
+
+**参考：** [GitHub](https://github.com/mattpocock/skills) / [grill-me](https://aihero.dev/skills-grill-me) / [grilling](https://aihero.dev/skills-grilling) / [grill-with-docs](https://aihero.dev/skills-grill-with-docs)
+
