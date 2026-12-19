@@ -1538,6 +1538,56 @@ dispatch_node 读 sources 列表，返回 3 个 Send：
 
 
 
+## 流式输出
+
+**定义：** 让用户在模型生成过程中就看到内容，而不是等全部生成完。大模型逐个 token 生成，非流式只是 API 等到最后才返回。
+
+**核心：**
+- 流式只缩短**首 token 延迟**，**总耗时**基本不变（不会让模型变快）
+- 非流式拿到完整字符串，可直接做整体处理；流式拿到碎片，拼装和整体判断要自己写
+- 正文在 `chunk.choices[0].delta.content`（增量，只含新生成的几个字）
+- 推理模型先生成思考（`delta.reasoning_content`）再生成正文，两者字段分开
+
+```python
+resp = client.chat.completions.create(model=MODEL, messages=MESSAGES, stream=True)
+answer = ""
+for chunk in resp:
+    text = chunk.choices[0].delta.content
+    if text:
+        answer += text                      # 累积：循环结束后使用
+        print(text, end="", flush=True)     # 显示：给用户看
+# 解析 JSON、校验格式这类整体处理写在循环结束后
+```
+
+**判断标准：** 只看这一块能做的决定放循环里（显示、累积）；必须看到完整内容才能做的放循环后（解析 JSON、校验、加引用编号）。
+
+**SSE（Server-Sent Events）：** 服务器让 HTTP 响应保持打开，每生成一点发一条。
+
+| 要点 | 内容 |
+|---|---|
+| 格式 | 每条 `data: {JSON}`，条与条之间用空行分隔 |
+| 结束 | 最后一条 `data: [DONE]`，SDK 读到它就停止循环 |
+| `finish_reason` | 说明为什么结束：`stop` 正常说完 / `length` 被截断 / `tool_calls` 要调工具 |
+| token 用量 | `usage` 只在带 `finish_reason` 的那条里出现，统计要等最后 |
+
+**流式 + 工具调用：**
+
+| | 文本流式 | 工具调用流式 |
+|---|---|---|
+| 碎片位置 | `delta.content` | `delta.tool_calls` 里的 `arguments` |
+| 能否边收边给用户看 | 能 | 不能，拼完并解析后才能执行工具 |
+| 结束标志 | `finish_reason: "stop"` | `finish_reason: "tool_calls"` |
+
+- 工具参数是 JSON 文本碎片，按 `index` 分组累积；`id` 和 `name` 只在第一个碎片里出现
+- 流式对工具调用那一轮没有体验好处，好处在拿到工具结果后的正文那一轮
+- 流式函数的写法：循环里边收边打印并累积，最后 `return answer, calls`
+
+**坑：** 火山 ARK plan 端点用 OpenAI SDK 时地址要写 `https://ark.cn-beijing.volces.com/api/plan/v3`，少写 `/v3` 返回 404；不要把 API key 写进代码文件（仓库会推送 GitHub）。
+
+**连接已学：** 工具调用那一轮的拼装、执行、回填就是 [[04-Function-Calling]] 的手写工具循环，只是模型输出改成流式。归「学习路线」阶段 4 第 1 步。详见 [[23-流式输出]]。
+
+
+
 ## 工作流 / AI Workflow
 
 **定义：** AI 应用中的多步骤自动化执行流程
