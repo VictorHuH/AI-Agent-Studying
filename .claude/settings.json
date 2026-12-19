@@ -38,7 +38,8 @@
       "Bash(cd /tmp/pstest && sed -n 100,150p node_modules/@pagesift/node/index.d.ts)",
       "Bash(claude --version)",
       "Bash(claude plugin *)",
-      "Bash(powershell -NoProfile -Command 'Get-Process | Where-Object { $_.ProcessName -match \"claude|git|node\" } | Select-Object Id,ProcessName,StartTime,CPU | Format-Table -AutoSize')"
+      "Bash(powershell -NoProfile -Command 'Get-Process | Where-Object { $_.ProcessName -match \"claude|git|node\" } | Select-Object Id,ProcessName,StartTime,CPU | Format-Table -AutoSize')",
+      "Bash(git diff *)"
     ],
     "additionalDirectories": [
       "c:\\Users\\Administrator\\Desktop\\AI\\AI Native"
