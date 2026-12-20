@@ -30,19 +30,40 @@ def retrieve(question: str, k: int = 5):
     return [(index["chunks"][i], float(scores[i])) for i in top]
 
 
-def answer(question: str, hits) -> str:
+def build_messages(question: str, hits) -> list[dict]:
+    """非流式与流式接口共用同一份检索上下文和 Prompt。"""
     ctx = "\n\n".join(
         f"[{n}] 出处：{c['file']} · {c['heading']}\n{c['text']}"
         for n, (c, _) in enumerate(hits, 1))
+    return [
+        {"role": "system", "content":
+            "你是学习笔记知识库助手。仅依据下方编号资料回答，引用时标注 [编号]，"
+            "资料里没有的内容就明说不知道，不要编造。\n\n" + ctx},
+        {"role": "user", "content": question},
+    ]
+
+
+def answer(question: str, hits) -> str:
     resp = client.chat.completions.create(
         model=CHAT_MODEL,
-        messages=[
-            {"role": "system", "content":
-                "你是学习笔记知识库助手。仅依据下方编号资料回答，引用时标注 [编号]，"
-                "资料里没有的内容就明说不知道，不要编造。\n\n" + ctx},
-            {"role": "user", "content": question},
-        ])
+        messages=build_messages(question, hits),
+    )
     return resp.choices[0].message.content
+
+
+def answer_stream(question: str, hits):
+    """逐块产出模型正文，调用方负责传输与完整答案累积。"""
+    resp = client.chat.completions.create(
+        model=CHAT_MODEL,
+        messages=build_messages(question, hits),
+        stream=True,
+    )
+    for chunk in resp:
+        if not chunk.choices:
+            continue
+        text = chunk.choices[0].delta.content
+        if text:
+            yield text
 
 
 if __name__ == "__main__":
