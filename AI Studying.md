@@ -2255,3 +2255,47 @@ if m["role"] == "tool" and m["tool_call_id"] not in last_round_ids:
 
 **参考：** [GitHub](https://github.com/mattpocock/skills) / [grill-me](https://aihero.dev/skills-grill-me) / [grilling](https://aihero.dev/skills-grilling) / [grill-with-docs](https://aihero.dev/skills-grill-with-docs)
 
+
+
+### CLAUDE.md
+
+**定义：** Claude Code 的项目级工作规则文件，放在项目根目录或 `~/.claude/CLAUDE.md`，启动时自动读取。本质是把团队工作流、编码规范、验收标准写成 AI 每次会话都会加载的显式 Prompt Rule。
+
+**核心：** 两种负载管理——**上下文负载**（每行都占 token，主文件必须精简）和**认知负载**（人要知道有哪些规则）。信息分三层：文件内步骤（AI 按序执行）→ 文件内参考（按需查阅）→ 外置参考（指针指向 `docs/` 详细文档）。编写原则：具体可验证、正面指令优于否定、不重复环境已有信息。
+
+**实现机制：** Claude Code 启动时自动读取项目根目录 `CLAUDE.md` 和全局 `~/.claude/CLAUDE.md`，项目级覆盖/补充全局。相当于 [[05-Agent]]  Harness 层的规则配置，不替模型决策，但约束决策边界。
+
+**常用结构：**
+
+| 部分 | 内容 |
+|---|---|
+| 规划与确认规则 | 先澄清需求、非琐碎变更先出计划、UI 变更先确认方案 |
+| Issue 工作流与验收 | 澄清 → 建 issue → 对照验收 → 确认后提交 |
+| 提交与 MR | 功能分支、MR 关联 issue、main 保护 |
+| 代码质量 | 复用既有模式、原子提交、文档同步 |
+| 验证 | typecheck / lint / test / build，如实汇报运行范围 |
+| 安全与边界 | 敏感信息走环境变量、测试失败修实现不改断言 |
+
+**实测收益：** 本次基于真实前端项目 AGENT.md 提炼通用模板，保留工作流闭环、去除业务内容、把否定句改为正面指令。无官方 benchmark（规则类工具，效果看 AI 行为是否合规）。
+
+**劣势/边界：**
+
+1. 规则过多会失效——上下文膨胀后 AI 会忽略部分规则
+2. 不能替代人工审查——CLAUDE.md 是软约束，质量仍需验收和 MR 兜底
+3. 需要持续维护——项目演进后规则会过期
+4. 对非 Claude Code 工具支持有限
+
+**同类：**
+
+| 工具 | 定位 | 差异 |
+|---|---|---|
+| AGENTS.md | 通用 Agent 项目规范 | 内容类似，读取工具不同 |
+| .cursor/rules | Cursor 编辑器规则 | 针对 Cursor，格式不同 |
+| settings.json | Claude Code 配置 | 管权限/环境变量，不管工作流 |
+| hooks | 事件驱动自动执行 | 硬约束；CLAUDE.md 是软约束 |
+| Skill | 能力封装包 | Skill 是可调用能力，CLAUDE.md 是常驻规则 |
+
+**连接已学：** 没引入新概念，是已学 [[03-Prompt-Engineering]]（Rule 规则约束）+ [[05-Agent]]（Harness 运行壳）+ [[07-Skill]]（指令封装与渐进式披露）的产品级组装。与 [[11-Ponytail]]、[[22-grill-me]] 同属约束 Agent 行为的工程层：Ponytail 管代码膨胀，grill-me 管决策膨胀，CLAUDE.md 管项目工作流。归「工程实践补充」，非学习路线节点。详见 [[27-CLAUDE.md]]。
+
+**参考：** [Claude Code 官方文档](https://docs.anthropic.com/en/docs/claude-code) / 本仓库模板 `claudeMD/CLAUDE.md` / 完整教程 `27-CLAUDE.md`
+
