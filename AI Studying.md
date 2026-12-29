@@ -2299,3 +2299,42 @@ if m["role"] == "tool" and m["tool_call_id"] not in last_round_ids:
 
 **参考：** [Claude Code 官方文档](https://docs.anthropic.com/en/docs/claude-code) / 本仓库模板 `claudeMD/CLAUDE.md` / 完整教程 `27-CLAUDE.md`
 
+### DeepSeek Harness (dsh)
+
+**定义：** DeepSeek 开源（MIT，public preview，2026-08 发布）的插件化 Agent 运行时。harness = 模型外的驾驭装置（系统提示+工具+Agent 循环+权限+UI），Claude Code / Codex / dsh 都是 harness；dsh 的特别处是"一切皆插件"。
+
+**核心：** 基于 Cordis「一切皆插件」——Agent 循环、终端、子智能体、网页搜索、自动电脑操作、自动授权审查、连接器等每个部件都是可开关/可替换的插件；profile 是插件组合：`web`（浏览器 UI）/ `headless`（跑完退出）/ `sdk`（Python SDK）；模型无关，可接 DeepSeek 或 OpenAI 兼容端点，也能委派 Claude Code/Codex 当子 Agent；读 `AGENTS.md`/`CLAUDE.md`，可当 MCP client。
+
+**首次配置：** Settings → Models 填 API Key（存 `~/.dsh/.credentials.yaml`，保存后不回显）→ 选 Workspace（文件夹）→ 对话框派活；默认数据在 `~/.dsh`，Web UI 仅监听 127.0.0.1。
+
+**命令：**
+
+| 命令 | 作用 |
+|---|---|
+| `npx @deepseek-ai/dsh web` | 启动 Web UI（需 Node.js，版本要求随版本变，以 `dsh --help` 为准） |
+| `dsh --profile headless "跑一下测试"` | 单次任务，输出结果后退出（脚本/CI） |
+| `dsh plugin --profile <name> add <路径/包>` | 给 profile 装插件 |
+| 桌面版 | 官网下载安装包，自带运行时，不用装 Node |
+
+**实测记录：** 用户已用桌面版，查看插件页（内置 5 项 + 实验性 6 项，含自动电脑操作、自动授权审查、变更请求与工作树、连接器等）；未做对照实验。无官方 benchmark。
+
+**劣势/边界：**
+
+1. preview 阶段，核心插件与 API 会变，文档易过时
+2. 与 Claude Code（编码）+ WorkBuddy（办公）重叠大，日常不必当第三件套
+3. 自动电脑操作权限面大；自动授权审查把审批交给模型预审，注意最小权限
+4. 插件生态成熟度/质量未知；社区同名 `hao-harness` 等非官方
+
+**同类：**
+
+| 工具 | 定位 | 差异 |
+|---|---|---|
+| Claude Code | 编码 Agent 成品（闭源） | 核心内建固定 + 配置扩展；dsh 一切皆插件、开源、模型无关 |
+| WorkBuddy | 腾讯办公 AI 助手 | 产品形态是对话+连接器市场；你做连接器，不是改 harness |
+| Codex | OpenAI 的 Agent 成品 | 同为成品 harness；dsh 可委派它当子 Agent |
+| hao-harness | 社区仿作 | 同名近似，非 DeepSeek 官方 |
+
+**连接已学：** 没引入新范式，是已学 [[04-Function-Calling]]/[[05-Agent]]（Agent 循环）+ [[06-MCP]]（MCP client）+ [[07-Skill]]（插件/CLAUDE.md）+ [[10-多Agent与SubAgent]]（子智能体）+ [[09-LangGraph]] HITL（自动授权审查）+ [[25-护栏与AI安全]]（最小权限/沙箱）+ [[26-Token上下文与成本]]（模型选择/effort）+ [[13-CLI]]（headless）的产品级组装；真正的新机制只有 Cordis 插件体系与 profile 配置。对用户价值定位=**读开源 harness 源码学内部机制**。归「工程实践补充」，非学习路线节点。详见 [[28-DeepSeek-Harness]]。
+
+**参考：** [官网](https://www.deepseek.com/en/harness/) / [GitHub](https://github.com/deepseek-ai/deepseek-harness) / [PyPI SDK](https://pypi.org/project/deepseek-harness-sdk/) / [DeepInfra 评测](https://deepinfra.com/blog/deepseek-harness-review) / [命令参考](https://agenticcontrolplane.com/blog/deepseek-harness-dsh-commands-reference)
+
