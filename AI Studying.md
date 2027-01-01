@@ -2338,3 +2338,45 @@ if m["role"] == "tool" and m["tool_call_id"] not in last_round_ids:
 
 **参考：** [官网](https://www.deepseek.com/en/harness/) / [GitHub](https://github.com/deepseek-ai/deepseek-harness) / [PyPI SDK](https://pypi.org/project/deepseek-harness-sdk/) / [DeepInfra 评测](https://deepinfra.com/blog/deepseek-harness-review) / [命令参考](https://agenticcontrolplane.com/blog/deepseek-harness-dsh-commands-reference)
 
+### Harness Engineering（Agent 运行支架工程）
+
+**定义：** 研究模型外面的运行系统：模型负责开放性判断，Harness 负责工具执行、上下文、权限、状态、验证与停止，把一次回答变成可持续完成任务的“执行 → 反馈 → 纠正 → 验证”闭环。
+
+**核心骨架：**
+
+```text
+运行循环 + 上下文 + 工具 + 验证
++ 状态恢复 + 安全审批 + 动态规划
++ 日志与评测
+```
+
+模型只提出工具调用，Harness 才真正执行。模型说“完成”也不能直接当成完成，应尽量以测试、文件检查或业务条件做外部验收。连续失败是否干预，关键看有没有获得新信息，而不是只看失败次数；停滞时应换调查与验证路径，而不是换一种方式乱改。
+
+**外部状态：** SPEC 记录目标与约束，PLAN 记录路线，Ledger / 测试结果 / 代码检查点记录真实进展，工具调用与审批状态保证恢复时不盲目重试。只有静态 SPEC / PLAN，不等于完整故障恢复。
+
+**Superpowers 执行模式（本机 7.0.2 核对）：**
+
+| 模式 | 实现方式 | 审查方式 | 并行实现？ |
+|---|---|---|---|
+| `executing-plans` | 当前主 Agent 连续执行 | 最后整体分支审查 | 否 |
+| `subagent-driven-development` | 每任务派新的实现子 Agent | 每任务审查 + 最后整体审查 | **否，串行委托** |
+| 并行子 Agent 派发 | 独立任务同时委托 | 主 Agent 汇总、核对、整合 | 是 |
+
+`brainstorming` 是规划上游，`writing-plans` 是规划与任务分解，`executing-plans` 是执行控制、反馈与验证。子 Agent 委派与并行调度是两个维度；Superpowers 面向并行派发的是 `dispatching-parallel-agents`。
+
+**Claude Code 并行触发：** 用自然语言明确要求“在同一条响应中同时派出多个独立子 Agent”，典型底层形式是同批发起多个 Agent 工具调用；`/agents` 不是并行开关。本次实测当前环境的 `/agents` wizard 已移除，可让 Claude 创建子 Agent，或编辑 `.claude/agents/`、`~/.claude/agents/`。
+
+**劣势/边界：**
+
+1. 简单任务不必上复杂 Harness；工具多、计划长、多 Agent 都有额外成本。
+2. 模型上下文追求信噪比，运行日志追求完整可追溯，两者不能混为一谈。
+3. 子 Agent 主要收益是上下文隔离和任务分工，不自动带来并行或质量提升。
+4. 压缩上下文可能破坏缓存前缀；[[26-Token上下文与成本]] 实测输入少 56%，相对成本只少 12%。
+5. 最终要看每个合格完成任务的成本、时间和人工介入，而不是单次请求价格。
+
+**同类定位：** Claude Code = 内置 Harness 的 Coding Agent 产品；DSH = 开源插件化 Harness；Superpowers = 运行在 Harness 上的工程流程 Skills；MCP = 工具连接协议；LangGraph = 可搭建自有运行时的状态图框架。
+
+**连接已学：** 是 [[04-Function-Calling]]、[[05-Agent]]、[[07-Skill]]、[[09-LangGraph]]、[[10-多Agent与SubAgent]]、[[12-应用层Benchmark评测]]、[[25-护栏与AI安全]]、[[26-Token上下文与成本]] 的系统化汇合；具体开源实现见 [[28-DeepSeek-Harness]]。归「工程实践补充」，非学习路线节点。完整机制与本次高价值问题见 [[29-Harness工程]]。
+
+**参考：** [Claude Code 子 Agent](https://code.claude.com/docs/en/sub-agents) / [并行运行 Agent](https://code.claude.com/docs/en/agents) / [Superpowers](https://github.com/obra/superpowers)
+
